@@ -1,0 +1,96 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define W 128
+#define H 64
+#define RST -1
+#define SDA 10
+#define SCL 11
+
+TwoWire I2C = TwoWire(0);
+Adafruit_SSD1306 oled(W, H, &I2C, RST);
+
+struct P { float x,y,vx,vy; unsigned long t; bool a; };
+struct R { float x,y,vy; bool a; };
+
+P p[250];
+R r;
+
+unsigned long lt=0;
+const unsigned long IT=1600;
+const float G=0.1;
+const int LT=1100;
+
+void lr() {
+  r.x=random(10,W-10);
+  r.y=H-5;
+  r.vy=-1.8;
+  r.a=1;
+}
+
+void er() {
+  int cx=r.x, cy=r.y;
+  int c=random(75,95);
+  for(int i=0;i<c;i++){
+    for(int j=0;j<250;j++){
+      if(!p[j].a){
+        float ang=random(360)*PI/180;
+        float sp=1.1+random(150)/100.0;
+        p[j].x=cx;
+        p[j].y=cy;
+        p[j].vx=cos(ang)*sp;
+        p[j].vy=sin(ang)*sp;
+        p[j].a=1;
+        p[j].t=millis();
+        break;
+      }
+    }
+  }
+  r.a=0;
+}
+void up() {
+  unsigned long n=millis();
+  for(int i=0;i<250;i++){
+    if(!p[i].a) continue;
+    if(n-p[i].t>LT){ p[i].a=0; continue; }
+    p[i].x+=p[i].vx;
+    p[i].y+=p[i].vy;
+    p[i].vy+=G;
+  }
+}
+
+void dp() {
+  for(int i=0;i<250;i++){
+    if(p[i].a) oled.drawPixel((int)p[i].x,(int)p[i].y,1);
+  }
+}
+
+void loopFire() {
+  oled.clearDisplay();
+  unsigned long n=millis();
+
+  if(!r.a && n-lt>IT){ lr(); lt=n; }
+
+  if(r.a){
+    r.y+=r.vy;
+    r.vy+=G*0.5;
+    oled.drawPixel((int)r.x,(int)r.y,1);
+    if(r.vy>=0) er();
+  }
+
+  up();
+  dp();
+  oled.display();
+}
+
+void setup() {
+  I2C.begin(SDA,SCL);
+  oled.begin(SSD1306_SWITCHCAPVCC,0x3C);
+  oled.setTextColor(1);
+  randomSeed(analogRead(A0));
+}
+
+void loop() {
+  loopFire();
+}
